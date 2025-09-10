@@ -1,0 +1,57 @@
+# https://taskfile.dev
+
+version: '3'
+
+vars:
+  CURL: curl --location
+  JQ: docker run --rm -i ghcr.io/jqlang/jq:latest
+  SITE_URL: https://experiment-mtls.local.itkdev.dk
+  SITE_URL_MTLS: https://mtls-experiment-mtls.local.itkdev.dk
+  TRAEFIK_URL: http://traefik.local.itkdev.dk:8080
+
+tasks:
+  start:
+    cmds:
+      - docker compose down
+      - docker compose up --detach --wait
+
+  traefik:patch:
+    prompt: Really patch your local Traefik setup?
+    cmds:
+      - echo Patching {{.IDC_PATH}}
+      - git -C {{.IDC_PATH}} apply < traefik-config.patch
+      - cp certs/ca.crt {{.IDC_PATH}}/traefik/ssl/
+    vars:
+      IDC_PATH:
+        sh: echo "$(dirname $(dirname $(which itkdev-docker-compose)))"
+    preconditions:
+      - sh: type "itkdev-docker-compose" > /dev/null;
+        msg: Cannot find itkdev-docker-compose command
+
+  traefik:unpatch:
+    prompt: Really unpatch your local Traefik setup?
+    cmds:
+      - git -C {{.IDC_PATH}} apply --reverse < traefik-config.patch
+      - rm {{.IDC_PATH}}/traefik/ssl/ca.crt
+    vars:
+      IDC_PATH:
+        sh: echo "$(dirname $(dirname $(which itkdev-docker-compose)))"
+    preconditions:
+      - sh: type "itkdev-docker-compose" > /dev/null;
+        msg: Cannot find itkdev-docker-compose command
+
+  traefik:info:
+    cmds:
+      - echo "Traefik errors (hopefully none)"
+      - "{{.CURL}} --silent {{.TRAEFIK_URL}}/api/http/routers | {{.JQ}} '.[] | select(.error)'"
+      - "{{.CURL}} --silent {{.TRAEFIK_URL}}/api/http/routers/experiment_mtls-mtls%40docker | {{.JQ}}"
+
+  test:
+    cmds:
+      - "{{.CURL}} {{.SITE_URL}}"
+      - "{{.CURL}} {{.SITE_URL}}/some-path"
+
+      - "{{.CURL}} {{.SITE_URL_MTLS}}"
+      # https://github.com/panubo/mtls-example
+      - "{{.CURL}} {{.SITE_URL_MTLS}}/ --cert certs/client.pem"
+    ignore_error: true

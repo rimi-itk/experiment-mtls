@@ -1,0 +1,20 @@
+# https://www.networktechguy.com/traefik-with-mtls/
+services:
+  nginx:
+    labels:
+      # https://doc.traefik.io/traefik/reference/routing-configuration/http/router/rules-and-priority/#path-pathprefix-and-pathregexp
+      # - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-mtls.rule=Host(`${COMPOSE_DOMAIN}`) && PathPrefix(`/mtls`)"
+      # Traefik reports "found different TLS options for routers on the same host experiment-mtls.local.itkdev.dk, so using the default TLS options instead" when using `… && PathPrefix(…)`.
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-mtls.rule=Host(`mtls-${COMPOSE_DOMAIN}`)"
+      # # HTTPS config - enable redirect from :80 to :443
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-mtls.middlewares=redirect-to-https"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-mtls.tls.options=fordelingskomponent-mtls-required@file"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-mtls.middlewares=fordelingskomponent-mtls-passtlsclientcert@file"
+
+  # Disable some services.
+  phpfpm:
+    depends_on: !reset []
+
+  mail: !reset []
+  mariadb: !reset []
+  memcached: !reset []
